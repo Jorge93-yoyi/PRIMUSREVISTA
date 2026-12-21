@@ -25,7 +25,7 @@ const q=new URLSearchParams(location.search).get('n');
 const cur=nums.find(n=>n.id===q)||nums.find(n=>/^s/i.test(n.actual))||nums[nums.length-1];
 const list=arts.filter(a=>a.numero===cur.id);
 let esp=(await tab('Especialidades').catch(()=>[])).filter(e=>e.nombre&&e.foto);if(!esp.length)esp=DEF;
-let col=(await tab('Colaboradores').catch(()=>[])).filter(x=>x.nombre&&x.logo);if(!col.length)col=[{nombre:'Universidade de Santiago de Compostela',logo:'usc.png',enlace:''},{nombre:'CoMeF',logo:'comef.png',enlace:''}];
+let col=(await tab('Colaboradores').catch(()=>[])).filter(x=>x.nombre&&x.logo);if(!col.length)col=[{nombre:'CoMeF',logo:'comef.png',enlace:''}];
 const espVis=esp.filter(e=>list.some(a=>norm(a.especialidad)===norm(e.nombre)));
 const pdf=cur.pdf?`<a href="${esc(cur.pdf)}" class="bg-usc-navy hover:bg-usc-blue-accent text-white text-xs font-semibold px-5 py-2.5 rounded-md shadow">Ver Número Completo (PDF)</a>`:'';
 
