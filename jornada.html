@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Jornada · PRIMUS</title>
+<link rel="icon" href="assets/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-[#faf8ff] text-slate-800 font-sans antialiased selection:bg-usc-gold selection:text-white">
+<div id="top"></div><div id="app"></div><div id="foot"></div>
+<script src="app.js"></script>
+<script>
+(async()=>{try{
+const c=await getCfg();shell(c,3);
+const jor=await tab('Jornadas');
+const id=new URLSearchParams(location.search).get('j');
+const j=jor.find(x=>jid(x)===id);
+if(!j)return $('#app').innerHTML='<p class="max-w-3xl mx-auto p-10 text-sm">Jornada no encontrada. <a href="index.html#jornadas" class="text-usc-navy font-semibold underline">Ver todas las jornadas</a></p>';
+document.title=j.titulo+' · '+c.nombre;
+const e=est(j),pas=e==='pasada',[pl,pc]=PIL[e];
+const pr=prog(j.programa),fo=lines(j.fotos),ma=mats(j.materiales),re=(j.resumen||'').trim();
+const meta=[['Fecha',j.fecha],['Hora',j.hora],['Lugar',j.lugar],['Modalidad',j.modalidad],['Entrada',j.entrada],['Plazas',j.plazas],['Certificado',j.certificado]].filter(m=>m[1]);
+const btn=j.enlace&&(!pas||j.texto_enlace)?`<a href="${esc(j.enlace)}" target="_blank" rel="noopener" class="block text-center text-sm font-semibold px-4 py-2.5 rounded-md mt-5 ${e==='abierta'?'bg-usc-navy hover:bg-usc-blue-accent text-white shadow-xs':'bg-white border border-slate-300 text-usc-navy hover:bg-slate-50'}">${esc(j.texto_enlace||(e==='abierta'?'Inscribirme':'Más información'))}</a>`:'';
+const H=t=>`<h3 class="font-serif text-xl font-bold text-usc-navy border-b border-slate-200 pb-2 mb-4">${t}</h3>`;
+const sMem=(re||fo.length||ma.length)?`<section>${H(pas?'Memoria de la jornada':'Material')}${re?`<p class="text-sm text-slate-700 leading-relaxed">${esc(re).replace(/\n/g,'<br>')}</p>`:''}${fo.length?`<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 ${re?'mt-4':''}">${fo.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener" class="block"><img src="${esc(toImg(u))}" alt="Foto de la jornada" loading="lazy" class="w-full h-36 object-cover rounded-lg border border-slate-200" onerror="this.parentElement.style.display='none'"></a>`).join('')}</div>`:''}${ma.length?`<div class="space-y-2 ${re||fo.length?'mt-5':''}"><div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Materiales</div>${ma.map(m=>`<a href="${esc(m.u)}" target="_blank" rel="noopener" class="block text-sm font-semibold text-usc-navy hover:underline">${esc(m.t)} <span aria-hidden="true">↗</span></a>`).join('')}</div>`:''}</section>`:'';
+const sProg=pr.length?`<section>${H('Programa')}<ol class="relative border-l border-slate-200 ml-1.5 space-y-4">${pr.map(r=>`<li class="relative pl-5 flex gap-4 items-baseline"><span class="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-usc-gold"></span>${r.h?`<span class="font-mono text-xs font-bold text-usc-navy shrink-0 min-w-[5.5rem]">${esc(r.h)}</span>`:''}<span class="text-sm text-slate-700 leading-snug">${esc(r.t)}</span></li>`).join('')}</ol></section>`:'';
+$('#app').innerHTML=`
+<div class="bg-white border-b border-slate-200 py-2.5 px-4 md:px-8 text-xs text-slate-500"><div class="max-w-7xl mx-auto flex gap-2"><a href="index.html" class="hover:text-usc-navy">Inicio</a><span>/</span><a href="index.html#jornadas" class="hover:text-usc-navy">Jornadas</a><span>/</span><span class="text-slate-700 font-medium truncate">${esc(j.titulo)}</span></div></div>
+<section class="bg-white border-b border-slate-200 py-10 px-4 md:px-8"><div class="max-w-7xl mx-auto">
+<div class="flex flex-wrap items-center gap-2 mb-4"><span class="border font-bold px-2.5 py-1 rounded text-[11px] uppercase ${pc}">${pl}</span>${j.tipo?`<span class="bg-usc-navy text-white text-[11px] font-bold px-2.5 py-1 rounded uppercase">${esc(j.tipo)}</span>`:''}</div>
+<h1 class="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-usc-navy leading-tight">${esc(j.titulo)}</h1>
+${j.descripcion?`<p class="text-base sm:text-lg text-slate-600 mt-4 max-w-3xl leading-relaxed">${esc(j.descripcion)}</p>`:''}</div></section>
+<main class="max-w-7xl mx-auto px-4 md:px-8 py-10 grid lg:grid-cols-3 gap-10 items-start">
+<div class="lg:col-span-2 space-y-10 order-2 lg:order-1">${j.detalle?`<section>${H('Sobre la jornada')}<div class="space-y-4">${md(j.detalle)}</div></section>`:''}${sProg}${sMem}${!j.detalle&&!sProg&&!sMem?'<p class="text-sm text-slate-500">Pronto publicaremos más información sobre esta jornada.</p>':''}
+<a href="index.html#jornadas" class="inline-block text-xs font-semibold text-usc-navy underline">← Volver a las jornadas</a></div>
+<aside class="order-1 lg:order-2 lg:sticky lg:top-24"><div class="bg-white rounded-lg border border-slate-200 shadow-xs p-6 border-t-2 border-t-usc-gold"><h4 class="font-serif font-bold text-sm text-usc-navy mb-4">Información práctica</h4>${meta.length?`<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">${meta.map(m=>`<dt class="text-slate-400 font-semibold">${m[0]}</dt><dd class="text-slate-700">${esc(m[1])}</dd>`).join('')}</dl>`:''}${btn}</div></aside></main>`;
+}catch(e){console.error(e);fail(e)}})();
+</script></body></html>

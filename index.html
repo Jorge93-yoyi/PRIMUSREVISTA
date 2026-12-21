@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>PRIMUS</title>
+<link rel="icon" href="assets/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-[#faf8ff] text-slate-800 font-sans antialiased selection:bg-usc-gold selection:text-white">
+<div id="top"></div><div id="app"></div><div id="foot"></div>
+<script src="app.js"></script>
+<script>
+const IMG='https://images.unsplash.com/';
+const DEF=[['Investigación Clínica','Clínica','Medicina interna, oncología, cardiología y ensayos clínicos.','photo-1584515979956-d9f6e5d09982','Cardiología, Oncología, Ensayos clínicos'],['Investigación Quirúrgica','Cirugía','Técnicas quirúrgicas, cirugía mínimamente invasiva y robótica.','photo-1551076805-e1869033e561','Cirugía general, Robótica, Trasplantes'],['Investigación Básica y Experimental','Básica','Biología molecular, inmunología, neurociencia y modelos experimentales.','photo-1532187863486-abf9dbad1b69','Inmunología, Neurociencia, Genética']].map(d=>({nombre:d[0],categoria:d[1],descripcion:d[2],foto:IMG+d[3]+'?auto=format&fit=crop&w=800&q=80',subtemas:d[4]}));
+const DP=[['Adapta tu manuscrito','Descarga la plantilla oficial y ajusta el formato según la tipología del trabajo.'],['Envío online','Sube tu manuscrito anonimizado a través del formulario de envío e indica brevemente por qué encaja en la revista.'],['Revisión por pares','Tu trabajo es evaluado por revisores externos y recibes sugerencias de mejora.'],['Publicación','Una vez aceptado, tu artículo se publica en acceso abierto con DOI.']];
+(async()=>{try{
+const c=await getCfg();
+// Enlaces por defecto: se usan solo si en la pestaña Config están vacíos o siguen con el valor de ejemplo
+const LN='https://docs.google.com/document/d/1nP4pQ2kGDuUn2EMtodJuPnr8LizwPyS0/preview',
+      LG='https://docs.google.com/document/d/1ypY3o4hcWXrTQW5-QMeA_8TNbKH1FCZp/preview';
+if(!c.enlace_normas||/ejemplo\.com/.test(c.enlace_normas))c.enlace_normas=LN;
+if(!c.enlace_guia)c.enlace_guia=LG;
+const LE='https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=LEUNj6S3ZEm4EIw5c3RHewR43cHhqWtJndK0xOm62s9UOU1MTVlUSjdJVEZOUlBCWEM2TkRLS0NCQi4u';
+if(!c.enlace_envio||/ejemplo\.com/.test(c.enlace_envio))c.enlace_envio=LE;
+shell(c,0);
+const [nums,arts,jor]=await Promise.all([tab('Numeros'),tab('Articulos'),tab('Jornadas').catch(()=>[])]);
+const q=new URLSearchParams(location.search).get('n');
+const cur=nums.find(n=>n.id===q)||nums.find(n=>/^s/i.test(n.actual))||nums[nums.length-1];
+const list=arts.filter(a=>a.numero===cur.id);
+let esp=(await tab('Especialidades').catch(()=>[])).filter(e=>e.nombre&&e.foto);if(!esp.length)esp=DEF;
+let col=(await tab('Colaboradores').catch(()=>[])).filter(x=>x.nombre&&x.logo);if(!col.length)col=[{nombre:'Universidade de Santiago de Compostela',logo:'usc.png',enlace:''},{nombre:'CoMeF',logo:'comef.png',enlace:''}];
+const espVis=esp.filter(e=>list.some(a=>norm(a.especialidad)===norm(e.nombre)));
+const pdf=cur.pdf?`<a href="${esc(cur.pdf)}" class="bg-usc-navy hover:bg-usc-blue-accent text-white text-xs font-semibold px-5 py-2.5 rounded-md shadow">Ver Número Completo (PDF)</a>`:'';
+
+// ===== Jornadas =====
+// Pestaña "Jornadas". En la tarjeta solo se ve título y resumen (columna "descripcion"); el resto está en jornada.html
+const card=j=>{const e=est(j),pas=e==='pasada',[pl,pc]=PIL[e],fo=lines(j.fotos);
+  return`<a href="jornada.html?j=${encodeURIComponent(jid(j))}" data-jc class="group bg-white rounded-lg border border-slate-200 shadow-xs overflow-hidden flex flex-col hover:shadow-md hover:border-usc-navy/40 transition${pas?'':' border-t-2 border-t-usc-gold'}">
+${pas&&fo.length?`<img src="${esc(toImg(fo[0]))}" alt="" loading="lazy" class="h-36 w-full object-cover" onerror="this.style.display='none'">`:''}
+<div class="p-6 flex flex-col flex-1"><div class="flex flex-wrap justify-between items-center gap-2 text-xs mb-3"><span class="border font-bold px-2 py-0.5 rounded text-[11px] uppercase ${pc}">${pl}</span><span class="text-slate-500 font-medium">${esc(j.fecha)}</span></div>
+${j.tipo?`<div class="text-[11px] font-bold uppercase tracking-wider mb-1" style="color:#8F6A22">${esc(j.tipo)}</div>`:''}
+<h4 class="font-serif text-base font-bold text-usc-navy mb-2 group-hover:text-usc-blue-accent">${esc(j.titulo)}</h4>
+${j.descripcion?`<p class="text-xs text-slate-600 leading-relaxed line-clamp-3">${esc(j.descripcion)}</p>`:''}
+<span class="mt-auto pt-4 text-xs font-bold text-usc-navy group-hover:text-usc-gold transition">${pas?'Ver memoria':'Ver jornada'} →</span></div></a>`};
+const jl=jor.map(j=>({j,e:est(j),d:pf(j.fecha)}));
+const prox=jl.filter(x=>x.e!=='pasada').sort((a,b)=>(a.d?+a.d:9e15)-(b.d?+b.d:9e15)),
+      pas=jl.filter(x=>x.e==='pasada').sort((a,b)=>(b.d?+b.d:0)-(a.d?+a.d:0));
+const G='grid md:grid-cols-2 lg:grid-cols-3 gap-6 items-start';
+const secJor=`<section id="jornadas" class="scroll-mt-20 max-w-7xl mx-auto px-4 md:px-8 py-14"><div class="mb-8 max-w-2xl"><span class="text-xs font-bold text-usc-navy tracking-wider uppercase">Agenda</span><h3 class="font-serif text-2xl font-bold text-usc-navy mt-1">${esc(c.jornadas_titulo||'Jornadas y Talleres')}</h3>${c.jornadas_texto?`<p class="text-sm text-slate-600 mt-2 leading-relaxed">${esc(c.jornadas_texto)}</p>`:''}</div>
+${pas.length?'<h4 class="font-serif text-lg font-bold text-usc-navy mb-5">Próximas actividades</h4>':''}
+${prox.length?`<div class="${G}">${prox.map(x=>card(x.j)).join('')}</div>`:`<div data-jc class="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-500">Próximamente anunciaremos nuevas jornadas y talleres.${c.email?` Escríbenos a <a href="mailto:${esc(c.email)}" class="text-usc-navy font-semibold underline">${esc(c.email)}</a> si quieres recibir el aviso.`:''}</div>`}
+${pas.length?`<h4 class="font-serif text-lg font-bold text-usc-navy mt-12 mb-5">Jornadas celebradas</h4><div class="${G}">${pas.map(x=>card(x.j)).join('')}</div>`:''}</section>`;
+
+// ===== Artículos: todos los números, ordenados del más reciente al más antiguo =====
+const ord=Object.fromEntries(nums.map((n,i)=>[n.id,i])),NUM=Object.fromEntries(nums.map(n=>[n.id,n]));
+const todos=arts.slice().sort((a,b)=>(ord[b.numero]??-1)-(ord[a.numero]??-1));
+// Filtros: número + tipo + especialidad + texto (se combinan). Opciones como pares [valor normalizado, etiqueta]
+const P={
+  numero:nums.slice().reverse().map(n=>[norm(n.id),`Vol. ${n.volumen} Núm. ${n.numero}`+(n.titulo?' — '+n.titulo:'')]),
+  tipo:[...new Map(todos.filter(a=>a.tipo).map(a=>[norm(a.tipo),a.tipo.trim()])).entries()],
+  especialidad:esp.map(e=>[norm(e.nombre),e.nombre.trim()])
+};
+const ALL={numero:'Todos los números',tipo:'Tipo',especialidad:'Especialidad'};
+const grupo=(k,t)=>P[k].length?`<label class="block w-full sm:w-auto"><span class="sr-only">${t}</span><select data-sel="${k}" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:border-usc-navy focus:ring-1 focus:ring-usc-navy"><option value="">${ALL[k]}</option>${P[k].map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>`:'';
+$('#app').innerHTML=`
+<section class="max-w-7xl mx-auto px-4 md:px-8 py-10 grid lg:grid-cols-12 gap-8 items-center">
+<div class="lg:col-span-4 flex justify-center">${cur.portada?`<img src="${esc(toImg(cur.portada))}" alt="Portada ${esc(cur.titulo)}" class="w-64 sm:w-72 rounded-lg shadow-2xl border-4 border-slate-800 object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display=''">`:''}<div ${cur.portada?'style="display:none"':''} class="w-64 sm:w-72 bg-usc-navy-dark text-white p-6 rounded-lg shadow-2xl border-4 border-slate-800">
+<div class="text-[10px] tracking-widest uppercase text-usc-gold font-bold mb-4 flex justify-between"><span>${c.issn?'ISSN '+esc(c.issn):''}</span><span>VOL. ${esc(cur.volumen)} · Nº ${esc(cur.numero)}</span></div>
+<div class="border-t border-b border-white/20 py-4 mb-6 flex items-center gap-3"><img src="assets/icon.png" class="h-14 rounded-lg"><div><h2 class="font-serif text-2xl font-bold tracking-wide">${esc(c.nombre)}</h2></div></div>
+<h3 class="font-serif text-lg font-semibold leading-tight text-white/95">${esc(cur.titulo)}</h3><p class="text-xs text-white/70 italic mt-2">${esc(cur.subtitulo||'')}</p></div></div>
+<div class="lg:col-span-8 space-y-6"><div><span class="text-xs font-bold tracking-wider uppercase" style="color:#8F6A22">${/^s/i.test(cur.actual)?'Número actual':'Número'} · Vol. ${esc(cur.volumen)} · Núm. ${esc(cur.numero)} · ${esc(cur.fecha)}</span>
+<h1 class="font-serif text-4xl sm:text-5xl font-bold text-usc-navy-dark mt-2 leading-tight uppercase">${esc(cur.titulo)}</h1>
+<p class="text-xl sm:text-2xl font-light mt-3 leading-snug" style="color:#475569">${esc(cur.subtitulo||c.subtitulo)}</p>
+${cur.descripcion?`<p class="text-slate-600 mt-4 text-sm leading-relaxed">${esc(cur.descripcion)}</p>`:''}</div>
+<div class="grid grid-cols-3 gap-4 border-y border-slate-200 py-4"><div><div class="text-3xl font-bold text-usc-navy">${list.length}</div><div class="text-xs text-slate-500 font-medium">${list.length==1?'Artículo':'Artículos'}</div></div><div><div class="text-3xl font-bold text-usc-navy">${esc(cur.volumen)}.${esc(cur.numero)}</div><div class="text-xs text-slate-500 font-medium">Volumen · Número</div></div><div><div class="text-3xl font-bold text-emerald-700">100%</div><div class="text-xs text-slate-500 font-medium">Revisión por pares</div></div></div>
+<div class="flex flex-wrap items-center gap-5"><a href="#articulos" class="bg-usc-navy hover:bg-usc-blue-accent text-white text-sm font-semibold uppercase tracking-wide px-8 py-3 rounded-full shadow">Explorar número</a>${cur.pdf?`<a href="${esc(cur.pdf)}" class="text-xs font-semibold text-usc-navy underline">Descargar número completo (PDF)</a>`:''}</div></div></section>
+${espVis.length?`<section id="especialidades" class="bg-white border-y border-slate-200 py-8"><div class="max-w-7xl mx-auto px-4 md:px-8"><h3 class="font-serif text-2xl font-bold text-usc-navy text-center">Especialidades Científicas</h3><div class="w-10 h-0.5 bg-usc-gold mx-auto mt-2 mb-6"></div><div class="grid gap-4 ${espVis.length==1?'max-w-md mx-auto':espVis.length==2?'md:grid-cols-2 max-w-3xl mx-auto':'md:grid-cols-3'}">${espVis.map((e,i)=>{const k=list.filter(a=>norm(a.especialidad)===norm(e.nombre)).length;return`<a href="#articulos" data-goesp="${esc(norm(e.nombre))}" class="relative block h-36 rounded-lg overflow-hidden bg-usc-navy text-white hover:ring-2 hover:ring-usc-gold"><img src="${esc(toImg(e.foto))}" alt="" class="absolute inset-0 w-full h-full object-cover"><span class="absolute inset-0 bg-gradient-to-t from-usc-navy via-usc-navy/70 to-transparent"></span>${k?`<span class="absolute top-2 right-2 bg-usc-navy/80 text-[11px] font-bold uppercase px-2 py-0.5 rounded">${k} ${k==1?'artículo':'artículos'}</span>`:''}<span class="absolute inset-x-0 bottom-0 p-4"><span class="block text-xs text-usc-gold">${String(i+1).padStart(2,'0')}</span><span class="block font-serif font-bold leading-snug">${esc(e.nombre)}</span><span class="block text-[13px] text-white/80 mt-1">Filtrar →</span></span></a>`}).join('')}</div></div></section>`:''}
+<section id="articulos" class="scroll-mt-20 max-w-7xl mx-auto px-4 md:px-8 py-12"><div class="mb-6"><span class="text-xs font-bold text-usc-navy tracking-wider uppercase">Publicaciones</span><h3 class="font-serif text-2xl font-bold text-usc-navy mt-1">Artículos</h3><p id="cuenta" class="text-xs text-slate-500 mt-1" aria-live="polite"></p></div>
+<div id="filtros" class="mb-6 text-xs"><div class="flex flex-wrap items-center gap-3"><div class="relative w-full lg:w-auto lg:flex-1"><svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4" stroke-linecap="round"/></svg><input id="buscar" type="search" autocomplete="off" aria-label="Buscar artículos" placeholder="Buscar por título, autor o palabra clave" class="w-full pl-9 pr-3 py-2 rounded-md border border-slate-300 bg-white text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-usc-navy focus:ring-1 focus:ring-usc-navy"></div>${grupo('numero','Número')}${grupo('tipo','Tipo')}${grupo('especialidad','Especialidad')}<button id="limpiar" type="button" class="hidden text-usc-navy underline">Volver a la vista inicial</button></div></div>
+<div id="lista"></div>
+<button id="mas" type="button" class="hidden mt-4 text-xs font-bold text-usc-navy hover:underline">Mostrar más artículos ▼</button>
+<p id="vacio" class="hidden text-sm text-slate-500 mt-2"></p></section>
+<section id="enviar" class="relative scroll-mt-16 py-16 text-white overflow-hidden"><div class="absolute inset-0"><img src="${esc(toImg(c.foto_convocatoria)||IMG+'photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1920&q=80')}" alt="" class="w-full h-full object-cover"><div class="absolute inset-0 bg-gradient-to-r from-usc-navy/95 via-usc-navy/90 to-usc-navy-dark/95"></div></div><div class="relative max-w-7xl mx-auto px-4 md:px-8"><div class="max-w-2xl mb-10"><span class="bg-usc-gold/20 text-usc-gold text-xs font-bold px-3 py-1 rounded uppercase tracking-wider">Convocatoria Abierta</span><h3 class="font-serif text-3xl font-bold leading-tight mt-3">${esc(c.convocatoria_titulo)}</h3><p class="text-white/80 text-sm mt-3 leading-relaxed">${esc(c.convocatoria_texto)}</p></div><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">${[1,2,3,4].map(i=>`<div class="bg-white/10 backdrop-blur-sm p-5 rounded-lg border border-white/15"><div class="text-usc-gold font-mono font-bold text-lg mb-1">0${i}</div><h4 class="font-serif font-bold text-sm mb-1">${esc(c['paso'+i+'_titulo']||DP[i-1][0])}</h4><p class="text-xs text-white/70">${esc(c['paso'+i+'_texto']||DP[i-1][1])}</p></div>`).join('')}</div><div class="flex flex-wrap gap-4">${c.enlace_envio?`<a href="${esc(c.enlace_envio)}" class="bg-usc-gold hover:opacity-90 text-usc-navy font-bold text-xs px-6 py-3 rounded-md shadow">Enviar Manuscrito</a>`:''}${c.enlace_normas?`<a href="${esc(c.enlace_normas)}" target="_blank" rel="noopener" class="bg-white/10 hover:bg-white/20 border border-white/20 font-semibold text-xs px-5 py-3 rounded-md">Normas de envío</a>`:''}${c.enlace_guia?`<a href="${esc(c.enlace_guia)}" target="_blank" rel="noopener" class="bg-white/10 hover:bg-white/20 border border-white/20 font-semibold text-xs px-5 py-3 rounded-md">Guía práctica para estudiantes</a>`:''}</div></div></section>
+${secJor}
+<section id="colaboradores" class="bg-white border-t border-slate-200 py-12"><div class="max-w-7xl mx-auto px-4 md:px-8"><h3 class="text-xs font-bold text-usc-navy tracking-wider uppercase text-center mb-8">Colaboran</h3><div class="flex flex-wrap justify-center items-center gap-x-12 gap-y-8">${col.map(x=>{const cl='h-12 w-auto grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition',im=/^(https?:|data:)/.test(x.logo)||/drive\.google/.test(x.logo)?`<img src="${esc(toImg(x.logo))}" alt="${esc(x.nombre)}" title="${esc(x.nombre)}" class="${cl}">`:ai(x.logo.replace(/^assets\//,''),cl,x.nombre);return`<div>${x.enlace?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener">${im}</a>`:im}</div>`}).join('')}</div></div></section>`;
+
+// ===== Vistas de artículos =====
+const DATA=todos.map(a=>({a,num:norm(a.numero),tipo:norm(a.tipo),esp:norm(a.especialidad),q:norm([a.titulo,a.titulo_en,a.autores,a.palabras_clave,a.resumen,a.tipo,a.especialidad].join(' '))}));
+const color=a=>{const t=norm(a.tipo);return /original/.test(t)?'#1f6f5c':/caso/.test(t)?'#1e4f8a':/revision/.test(t)?'#6b4a8f':'#8F6A22'};
+const url=a=>`articulo.html?a=${encodeURIComponent(a.id)}`;
+const tipo=a=>a.tipo?`<span class="text-[11px] font-bold uppercase tracking-wide" style="color:${color(a)}">${esc(a.tipo)}</span>`:'';
+const autores=a=>{const x=authors(a.autores),af=[...new Set(x.map(y=>y.s).filter(Boolean))];return`<p class="text-[13px] text-slate-700 mt-1">${x.map(y=>esc(y.n)).join(', ')}${af.length?` <span class="text-slate-500">· ${af.map(esc).join('; ')}</span>`:''}</p>`};
+const chip=a=>a.tipo?`<span class="inline-block text-[11px] font-bold uppercase text-white px-2.5 py-0.5 rounded-full" style="background:${color(a)}">${esc(a.tipo)}</span>`:'';
+const vol=a=>{const n=NUM[a.numero];return n?`Vol. ${esc(n.volumen)} · Núm. ${esc(n.numero)}`:''};
+const enlaces=a=>`<div class="flex gap-5 text-[13px] font-semibold text-usc-blue-accent shrink-0"><a href="${url(a)}" class="hover:underline">Leer artículo</a>${a.pdf?`<a href="${esc(a.pdf)}" target="_blank" rel="noopener" class="hover:underline">PDF</a>`:''}</div>`;
+// Imagen: columna opcional "imagen", si no la foto de la especialidad; sin repetir, y si falta o falla queda la inicial
+const foto=(a,usadas,cl)=>{let u=a.imagen||(esp.find(e=>norm(e.nombre)===norm(a.especialidad))||{}).foto||'';if(usadas.has(u))u='';if(u)usadas.add(u);
+return`<a href="${url(a)}" tabindex="-1" aria-hidden="true" class="relative block overflow-hidden bg-slate-100 ${cl}"><span class="absolute inset-0 flex items-center justify-center font-serif text-4xl text-usc-navy/40">${esc((a.especialidad||a.tipo||'P').trim()[0])}</span>${u?`<img src="${esc(toImg(u))}" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">`:''}</a>`};
+const destacado=(a,us)=>`<article class="grid lg:grid-cols-[1fr_2fr] bg-white border border-slate-200 rounded-lg overflow-hidden mb-5">${foto(a,us,'h-56 lg:h-full lg:min-h-[16rem]')}<div class="p-6"><div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">${chip(a)}<span>${[vol(a),'Acceso Abierto'].filter(Boolean).join(' · ')}</span></div><h4 class="font-serif text-2xl sm:text-[28px] leading-tight font-bold text-usc-navy mt-3"><a href="${url(a)}" class="hover:underline">${esc(a.titulo)}</a></h4>${autores(a)}${a.resumen?`<p class="text-sm text-slate-600 leading-relaxed line-clamp-3 mt-2">${esc(a.resumen)}</p>`:''}<div class="flex flex-wrap gap-3 mt-4 text-[13px] font-semibold"><a href="${url(a)}" class="bg-usc-navy hover:bg-usc-blue-accent text-white px-4 py-2 rounded-md">Leer artículo completo →</a>${a.pdf?`<a href="${esc(a.pdf)}" target="_blank" rel="noopener" class="border border-slate-300 text-usc-navy px-4 py-2 rounded-md">PDF</a>`:''}</div></div></article>`;
+const tarjeta=(a,us)=>`<article class="flex gap-4 bg-white border border-slate-200 border-t-2 rounded-lg p-4" style="border-top-color:${color(a)}">${foto(a,us,'w-20 h-24 rounded-md shrink-0')}<div class="flex flex-col items-start min-w-0 flex-1">${chip(a)}<h4 class="font-serif text-base leading-snug font-bold text-usc-navy mt-2"><a href="${url(a)}" class="hover:underline">${esc(a.titulo)}</a></h4>${autores(a)}<div class="mt-auto pt-3">${enlaces(a)}</div></div></article>`;
+const fila=a=>`<article class="py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-8"><div class="flex-1 min-w-0"><p class="text-xs text-slate-500">${tipo(a)}${vol(a)?` · ${vol(a)}`:''}</p><h4 class="font-serif text-base leading-snug font-bold text-usc-navy mt-1"><a href="${url(a)}" class="hover:underline">${esc(a.titulo)}</a></h4>${autores(a)}</div>${enlaces(a)}</article>`;
+// portada = estado inicial (3 ritmos); si hay búsqueda o filtros, solo lista compacta
+const pintar=(m,portada)=>{const us=new Set(),top=portada?m.slice(0,4):[],resto=m.slice(top.length),fil=top.slice(1);
+let out=top.length?destacado(top[0],us):'';
+if(fil.length)out+=`<div class="grid gap-4 pb-5 ${['','','md:grid-cols-2','md:grid-cols-3'][fil.length]}">${fil.map(a=>tarjeta(a,us)).join('')}</div>`;
+if(resto.length)out+=`<div class="border-t border-slate-200">${resto.slice(0,lim).map(fila).join('')}</div>`;
+$('#lista').innerHTML=out||(DATA.length?'':'<p class="text-sm text-slate-500">Aún no hay artículos publicados.</p>');
+$('#mas').classList.toggle('hidden',resto.length<=lim)};
+
+// ===== Filtros unificados (texto + número + tipo + especialidad) =====
+const ini=new URLSearchParams(location.search).get('esp');           // compatibilidad con enlaces antiguos ?esp=...
+const BASE={numero:norm(cur.id),tipo:'',especialidad:''};            // por defecto se muestra el número actual
+const F={...BASE,especialidad:P.especialidad.some(x=>x[0]===norm(ini))?norm(ini):''};
+let Q=[],lim=5;
+const attr=k=>({numero:'num',tipo:'tipo',especialidad:'esp'})[k];
+const SEL=[...document.querySelectorAll('select[data-sel]')];
+const aplicar=()=>{
+  const items=DATA;
+  const ok=(r,omit)=>['numero','tipo','especialidad'].every(k=>omit===k||!F[k]||r[attr(k)]===F[k])&&Q.every(w=>r.q.includes(w));
+  const m=items.filter(r=>ok(r)),vis=m.length;
+  // Cada opción muestra cuántos artículos daría, teniendo en cuenta los otros filtros
+  SEL.forEach(s=>{const k=s.dataset.sel;[...s.options].forEach(o=>{const v=o.value,n=items.filter(r=>ok(r,k)&&(!v||r[attr(k)]===v)).length;o.textContent=(v?P[k].find(x=>x[0]===v)[1]:ALL[k])+' ('+n+')'});s.value=F[k]});
+  const nf=['numero','tipo','especialidad'].filter(k=>F[k]!==BASE[k]).length;
+  $('#limpiar').classList.toggle('hidden',!(nf||Q.length));
+  pintar(m.map(r=>r.a),!nf&&!Q.length);
+  document.querySelectorAll('[data-goesp]').forEach(x=>{const on=x.dataset.goesp===F.especialidad;x.classList.toggle('ring-2',on);x.classList.toggle('ring-usc-gold',on);x.setAttribute('aria-current',on)});
+  const pn=F.numero&&P.numero.find(x=>x[0]===F.numero),txt=$('#buscar').value.trim();
+  $('#cuenta').textContent=`${vis} ${vis==1?'artículo':'artículos'} · ${pn?pn[1].split(' — ')[0]:'todos los números'}${Q.length?` · «${txt}»`:''}`;
+  const vac=$('#vacio');
+  if(items.length&&vis===0){
+    const otros=F.numero?items.filter(r=>ok(r,'numero')).length:0;
+    vac.innerHTML=otros?`No hay artículos en este número con estos criterios, pero sí <strong>${otros}</strong> en otros números. <button type="button" id="todos" class="text-usc-navy underline font-semibold">Buscar en todos los números</button>`:'No hay artículos con estos criterios.';
+    vac.classList.remove('hidden');
+  }else vac.classList.add('hidden');
+};
+$('#mas').onclick=()=>{lim+=5;aplicar()};
+SEL.forEach(s=>s.onchange=()=>{F[s.dataset.sel]=s.value;lim=5;aplicar()});
+$('#buscar').addEventListener('input',e=>{Q=norm(e.target.value).split(/\s+/).filter(Boolean);lim=5;aplicar()});
+$('#vacio').addEventListener('click',e=>{if(e.target.closest('#todos')){F.numero='';aplicar()}});
+$('#limpiar').onclick=()=>{Object.assign(F,BASE);Q=[];lim=5;$('#buscar').value='';aplicar()};
+// Botón "Explorar Artículos" de cada tarjeta: activa el filtro de especialidad, abre el panel y baja a la lista (sin recargar)
+document.querySelectorAll('[data-goesp]').forEach(a=>a.addEventListener('click',()=>{F.especialidad=F.especialidad===a.dataset.goesp?'':a.dataset.goesp;lim=5;aplicar()}));
+aplicar();
+reveal('#app section:first-of-type > div,#enviar .max-w-2xl,#enviar .grid > div,#jornadas [data-jc],#colaboradores > div');
+}catch(e){console.error(e);fail(e)}})();
+</script></body></html>
